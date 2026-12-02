@@ -11,8 +11,8 @@ template <typename T> class ConstDoubleLinkedListIterator;
 template <typename T>
 struct TemplateNode
 {
-    std::shared_ptr<TemplateNode> next;
-    std::weak_ptr<TemplateNode> prev;
+    std::unique_ptr<TemplateNode> next;
+    TemplateNode* prev;
     T data;
 };
 
@@ -21,31 +21,28 @@ class DoubleLinkedList
 {
     using node = TemplateNode<T>;
     private:
-    std::shared_ptr<node> head = std::make_shared<node>();
-    std::shared_ptr<node> tail = std::make_shared<node>();
+    std::unique_ptr<node> head = nullptr;
+    node* tail = nullptr;
     size_t size_;
     public:
-    explicit DoubleLinkedList(){
-        head->next = tail;
-        tail->prev = head;
-        size_ = 0;
+    DoubleLinkedList() : size_(0){
+        head = std::make_unique<node>();
+        head->next = std::make_unique<node>();
+        tail = head->next.get();
+        tail->prev = head.get();
     }
     explicit DoubleLinkedList(size_t N) : DoubleLinkedList() {
-        auto last_node = head;
         for(size_t i = 0; i < N; ++i)
-        {
-            auto curr_node = std::make_shared<node>(); // create node and shared_ptr to node
-            curr_node->prev = last_node;
-            last_node->next = curr_node;
-
-            last_node = curr_node;
-            ++size_;
-        }
-        last_node->next = tail;
-        tail->prev = last_node;
+            push_front(T());
     }
-    ~DoubleLinkedList(){}
+    explicit DoubleLinkedList(size_t N, const T& values) : DoubleLinkedList() {
+        for(size_t i = 0; i < N; ++i)
+            push_front(values);
+    }
 
+    ~DoubleLinkedList(){
+        clear();
+    }
     DoubleLinkedList(DoubleLinkedList&& other):
         head(std::move(other.head)),
         tail(std::move(other.tail)),
@@ -92,41 +89,37 @@ class DoubleLinkedList
     };
 
     bool empty() const{
-        return size_ == 0;
+        return (size_ == 0);
     }
-
     void push_front(const T& value){
-        auto second_node = head->next;
-        auto first_node = std::make_shared<node>();
+        auto first_node = std::make_unique<node>();
         first_node->data = value;
+        head->next->prev = first_node.get();
 
-        head->next = first_node; 
-        first_node->next = second_node;
-        first_node->prev = head;
-        second_node->prev = first_node;
+        first_node->next = std::move(head->next);
+        first_node->prev = head.get();
+
+        head->next = std::move(first_node);
 
         ++size_;
     }
-
     void push_back(const T& value){
-        auto second_last_node = tail->prev.lock();
-        auto first_last_node = std::make_shared<node>();
+        auto first_last_node = std::make_unique<node>();
         first_last_node->data = value;
+        node* old_last = tail->prev;
+        tail->prev = first_last_node.get();
 
-        tail->prev = first_last_node; 
-        first_last_node->next = tail;
-        first_last_node->prev = second_last_node;
-        second_last_node->next = first_last_node;
-
+        first_last_node->next = std::move(old_last->next);
+        first_last_node->prev = old_last;
+        old_last->next = std::move(first_last_node);
+        
         ++size_;
     }
 
     void pop_front(){
         if(!empty()){
-            auto second_node = head->next->next;
-            head->next = second_node;
-
-            second_node->prev = head;
+            head->next = std::move(head->next->next);
+            head->next->prev = head.get();
             --size_;
         }
         
@@ -134,10 +127,8 @@ class DoubleLinkedList
 
     void pop_back(){
         if(!empty()){
-            auto last_second_node = tail->prev.lock()->prev.lock();
-            tail->prev = last_second_node;
-
-            last_second_node->next = tail;
+            tail->prev->prev->next = std::move(tail->prev->next);
+            tail->prev = tail->prev->prev;
             --size_;
         }
     }
@@ -156,12 +147,12 @@ class DoubleLinkedList
         return getAt(index);
     }
 
-    std::shared_ptr<node> get_pointer_node(size_t index) const{
+    node* get_pointer_node(size_t index) const{
         if(index >= size_) throw std::out_of_range("list index out of range");
         size_t n = 0;
-        std::shared_ptr<node> ptr = head->next;
+        node* ptr = head->next.get();
         while(n != index){
-            ptr = ptr->next;
+            ptr = ptr->next.get();
             ++n;
         }
         return ptr;
@@ -176,36 +167,36 @@ class DoubleLinkedList
             push_front(value);
             return;
         }
-        std::shared_ptr<node> right = get_pointer_node(pos);
-        std::shared_ptr<node> left = right->prev.lock();
+        node* right = get_pointer_node(pos);
+        node* left = right->prev;
 
-        auto new_node = std::make_shared<node>();
+        auto new_node = std::make_unique<node>();
         new_node->data = value;
 
         new_node->prev = left;
-        new_node->next = right;
-        right->prev = new_node;
-        left->next = new_node;
+        right->prev = new_node.get();
+        new_node->next = std::move(left->next);
+
+        left->next = std::move(new_node);
+        
         ++size_;
     }
 
     void erase(size_t pos){
-        std::shared_ptr<node> to_delete = get_pointer_node(pos);
-        std::shared_ptr<node> left = to_delete->prev.lock();
-        std::shared_ptr<node> right = to_delete->next;
+        node* to_delete = get_pointer_node(pos);
+        node* left = to_delete->prev;
+        node* right = to_delete->next.get();
 
-        left->next = right;
+        left->next = std::move(to_delete->next);
         right->prev = left;
         --size_;
     }
 
     void clear(){
-        if (!head || !tail) {
-            head = std::make_shared<node>();
-            tail = std::make_shared<node>();
+        while(head->next.get() != tail){ // итеративное удаление вместо рекурсии
+            head->next = std::move(head->next->next);
         }
-        head->next = tail;
-        tail->prev = head;
+        tail->prev = head.get();
         size_ = 0;
     }
 
@@ -218,7 +209,7 @@ class DoubleLinkedList
     const T& back() const{
         if(empty())
             throw std::out_of_range("List is empty");
-        return (tail->prev.lock())->data;
+        return tail->prev->data;
     }
     T& front(){
         if(empty())
@@ -229,7 +220,7 @@ class DoubleLinkedList
     T& back(){
         if(empty())
             throw std::out_of_range("List is empty");
-        return (tail->prev.lock())->data;
+        return tail->prev->data;
     }
 
     using iterator = DoubleLinkedListIterator<T>;
@@ -238,13 +229,13 @@ class DoubleLinkedList
         return iterator(head->next.get());
     }
     iterator end() {
-        return iterator(tail.get());
+        return iterator(tail);
     }
     const_iterator cbegin() const{
         return const_iterator(head->next.get());
     }
     const_iterator cend() const{
-        return const_iterator(tail.get());
+        return const_iterator(tail);
     }
 
 };
@@ -274,7 +265,7 @@ class DoubleLinkedListIterator
         return *this;
     }
     DoubleLinkedListIterator& operator--(){
-        ptr_ = ptr_->prev.lock().get();
+        ptr_ = ptr_->prev;
         return *this;
     }
 
