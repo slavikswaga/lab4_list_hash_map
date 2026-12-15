@@ -328,13 +328,14 @@ TEST(HashMapTest, LoadFactorAndMaxLoadFactor)
     map.set_max_load_factor(0.5f);
     EXPECT_FLOAT_EQ(map.get_max_load_factor(), 0.5f);
 
-    map.set_max_load_factor(-1.0f);  // игнорируется
+    map.set_max_load_factor(-1.0f);
     EXPECT_FLOAT_EQ(map.get_max_load_factor(), 0.5f);
 }
 
 TEST(HashMapTest, ReserveAndRehash)
 {
     Hash_map<int, int> map;
+    map.set_max_load_factor(1.0f);
 
     map.reserve(10);
     EXPECT_GE(map.bucket_count(), 10u);
