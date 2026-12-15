@@ -1,4 +1,5 @@
 #include "list.hpp"
+#include "hash_map.hpp"
 #include <gtest/gtest.h>
 #include <algorithm>
 #include <string>
@@ -10,7 +11,7 @@ TEST(ListTest, EmptyAndSize)
 
     EXPECT_TRUE(list.empty());
     EXPECT_EQ(list.size(), 0u);
-    
+
 
     list.push_back(1);
 
@@ -223,4 +224,129 @@ TEST(ListTest, CopyConstructor)
 
     EXPECT_EQ(a.front(), 1);
     EXPECT_EQ(b.front(), 100);
+}
+
+TEST(HashMapTest, EmptyAndSize)
+{
+    Hash_map<int, int> map;
+
+    EXPECT_TRUE(map.empty());
+    EXPECT_EQ(map.size(), 0u);
+    EXPECT_EQ(map.bucket_count(), 4u);
+
+    map.insert(1, 10);
+
+    EXPECT_FALSE(map.empty());
+    EXPECT_EQ(map.size(), 1u);
+}
+
+TEST(HashMapTest, InsertAndFind)
+{
+    Hash_map<int, int> map;
+
+    map.insert(1, 10);
+    map.insert(2, 20);
+
+    EXPECT_EQ(map.size(), 2u);
+
+    auto it1 = map.find(1);
+    ASSERT_NE(it1, map.end());
+    EXPECT_EQ(it1->first, 1);
+    EXPECT_EQ(it1->second, 10);
+
+    auto it2 = map.find(2);
+    ASSERT_NE(it2, map.end());
+    EXPECT_EQ(it2->second, 20);
+
+    EXPECT_EQ(map.find(3), map.end());
+}
+
+TEST(HashMapTest, InsertExistingKeyDoesNotOverwrite)
+{
+    Hash_map<int, int> map;
+
+    map.insert(1, 10);
+    map.insert(1, 20);
+
+    EXPECT_EQ(map.size(), 1u);
+    EXPECT_EQ(map.at(1), 10);
+}
+
+TEST(HashMapTest, AtThrowsOnMissingKey)
+{
+    Hash_map<int, int> map;
+
+    EXPECT_THROW(map.at(1), std::out_of_range);
+
+    map[1] = 10;
+    EXPECT_EQ(map.at(1), 10);
+    EXPECT_THROW(map.at(2), std::out_of_range);
+}
+
+TEST(HashMapTest, Count)
+{
+    Hash_map<int, int> map;
+
+    EXPECT_EQ(map.count(1), 0u);
+
+    map[1] = 10;
+    EXPECT_EQ(map.count(1), 1u);
+    EXPECT_EQ(map.count(2), 0u);
+}
+
+TEST(HashMapTest, Erase)
+{
+    Hash_map<int, int> map;
+
+    map[1] = 10;
+    map[2] = 20;
+
+    EXPECT_TRUE(map.erase(1));
+    EXPECT_EQ(map.size(), 1u);
+    EXPECT_EQ(map.count(1), 0u);
+    EXPECT_EQ(map.at(2), 20);
+
+    EXPECT_FALSE(map.erase(1));
+    EXPECT_EQ(map.size(), 1u);
+
+    EXPECT_TRUE(map.erase(2));
+    EXPECT_TRUE(map.empty());
+}
+
+TEST(HashMapTest, LoadFactorAndMaxLoadFactor)
+{
+    Hash_map<int, int> map;
+
+    EXPECT_FLOAT_EQ(map.get_max_load_factor(), 1.5f);
+    EXPECT_FLOAT_EQ(map.load_factor(), 0.0f);
+
+    map[1] = 10;
+
+    EXPECT_GT(map.load_factor(), 0.0f);
+    EXPECT_LE(map.load_factor(), map.get_max_load_factor());
+
+    map.set_max_load_factor(0.5f);
+    EXPECT_FLOAT_EQ(map.get_max_load_factor(), 0.5f);
+
+    map.set_max_load_factor(-1.0f);  // игнорируется
+    EXPECT_FLOAT_EQ(map.get_max_load_factor(), 0.5f);
+}
+
+TEST(HashMapTest, ReserveAndRehash)
+{
+    Hash_map<int, int> map;
+
+    map.reserve(10);
+    EXPECT_GE(map.bucket_count(), 10u);
+
+    map.rehash(32);
+    EXPECT_EQ(map.bucket_count(), 32u);
+
+    map[1] = 10;
+    map[2] = 20;
+
+    map.rehash(64);
+    EXPECT_EQ(map.bucket_count(), 64u);
+    EXPECT_EQ(map.at(1), 10);
+    EXPECT_EQ(map.at(2), 20);
 }
