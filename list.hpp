@@ -116,14 +116,16 @@ class DoubleLinkedList
         ++size_;
     }
 
-    void pop_front(){
-        if(!empty()){
-            head->next = std::move(head->next->next);
-            head->next->prev = head.get();
-            --size_;
-        }
-        
+    void pop_back(){
+    if(!empty()){
+        node* last = tail->prev;
+        node* first_last = last->prev;
+
+        first_last->next = std::move(last->next);
+        tail->prev = first_last;
+        --size_;
     }
+}
 
     void pop_back(){
         if(!empty()){
