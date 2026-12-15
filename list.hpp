@@ -333,7 +333,7 @@ class ConstDoubleLinkedListIterator
         return (*ptr_).data;
     }
     pointer operator->() const{
-        return ptr_.data;
+        return &(ptr_->data);
     }
     bool operator!=(const ConstDoubleLinkedListIterator& other) const{
         return (*this).ptr_ != other.ptr_;
