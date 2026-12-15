@@ -126,14 +126,6 @@ class DoubleLinkedList
         --size_;
     }
 }
-
-    void pop_back(){
-        if(!empty()){
-            tail->prev->prev->next = std::move(tail->prev->next);
-            tail->prev = tail->prev->prev;
-            --size_;
-        }
-    }
    
     T getAt(size_t index) const{
         if(index >= size_) throw std::out_of_range("list index out of range");
