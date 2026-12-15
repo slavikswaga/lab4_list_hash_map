@@ -10,6 +10,7 @@ TEST(ListTest, EmptyAndSize)
 
     EXPECT_TRUE(list.empty());
     EXPECT_EQ(list.size(), 0u);
+    
 
     list.push_back(1);
 
