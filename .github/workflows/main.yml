@@ -1,0 +1,65 @@
+name: 'lab4_list'
+
+on:
+  push:
+    branches:
+      - master
+
+jobs:
+  build-ubuntu:
+    runs-on: ubuntu-latest
+    permissions: write-all
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Boost
+        run: sudo apt-get update && sudo apt-get install -y libboost-dev
+
+      - name: Configure
+        env:
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Run Tests
+        run: ./build/tests
+
+      - name: Run main
+        run: ./build/lab4_list
+
+      - name: Build .deb package
+        run: |
+          cd build
+          cpack -G DEB
+          ls -la *.deb
+
+      - name: Create Release and Upload Asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ github.run_number }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" build/*.deb --clobber
+          else
+            gh release create "$TAG" --title "Release $TAG" --notes "Automated release" build/*.deb
+          fi
+
+  build-macos:
+    runs-on: macos-latest
+    permissions: write-all
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Boost
+        run: brew install boost
+
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Run main
+        run: ./build/lab4_list
