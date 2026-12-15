@@ -231,6 +231,12 @@ class DoubleLinkedList
     iterator end() {
         return iterator(tail);
     }
+    const_iterator begin() const {
+        return const_iterator(head->next.get());
+    }
+    const_iterator end() const {
+        return const_iterator(tail);
+    }
     const_iterator cbegin() const{
         return const_iterator(head->next.get());
     }
@@ -314,12 +320,12 @@ class ConstDoubleLinkedListIterator
         return it;
     }
     ConstDoubleLinkedListIterator& operator--(){
-        ptr_ = ptr_->prev.lock().get();
+        ptr_ = ptr_->prev;
         return *this;
     }
     ConstDoubleLinkedListIterator operator--(int){
         ConstDoubleLinkedListIterator it = *this;
-        ptr_ = ptr_->prev.lock().get();
+        ptr_ = ptr_->prev;
         return it;
     }
 
